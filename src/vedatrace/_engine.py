@@ -15,13 +15,21 @@ class Engine:
     This engine only stores records in memory for core-logger tests.
     """
 
-    def __init__(self, config: VedaTraceConfig) -> None:
+    def __init__(
+        self,
+        config: VedaTraceConfig,
+        *,
+        transports: list[Transport] | None = None,
+    ) -> None:
         self._config = config
         self._records: list[LogRecord] = []
         self._fail_emit = False
-        self._transports: list[Transport] = (
-            list(config.transports) if config.transports is not None else []
-        )
+        if transports is not None:
+            self._transports = list(transports)
+        elif config.transports is not None:
+            self._transports = list(config.transports)
+        else:
+            self._transports = []
 
     def emit(self, record: LogRecord) -> None:
         """Accept a record and store it in memory."""

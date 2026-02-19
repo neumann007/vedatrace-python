@@ -19,13 +19,24 @@ def VedaTrace(
     """Create a Phase 2 logger instance with an internal engine."""
 
     from vedatrace._engine import Engine
+    from vedatrace.transports.console import ConsoleTransport
+    from vedatrace.transports.http import HttpTransport
 
     resolved_config = (
         config
         if config is not None
         else VedaTraceConfig(api_key=api_key, service=service)
     )
-    return Logger(resolved_config, Engine(resolved_config))
+
+    if resolved_config.transports is not None:
+        transports = list(resolved_config.transports)
+    else:
+        transports = []
+        if resolved_config.console_enabled:
+            transports.append(ConsoleTransport())
+        transports.append(HttpTransport(api_key=resolved_config.api_key))
+
+    return Logger(resolved_config, Engine(resolved_config, transports=transports))
 
 __all__ = [
     "__version__",

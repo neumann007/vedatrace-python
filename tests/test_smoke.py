@@ -38,6 +38,12 @@ class SmokeTest(unittest.TestCase):
         self.assertTrue(callable(Logger))
         self.assertTrue(callable(VedaTrace))
 
+    def test_factory_logger_can_log_without_raising(self) -> None:
+        from vedatrace import VedaTrace
+
+        logger = VedaTrace(api_key="smoke-key", service="smoke-service")
+        logger.info("smoke log call")
+
 
 if __name__ == "__main__":
     unittest.main()

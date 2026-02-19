@@ -10,6 +10,15 @@ Installation instructions will be provided in a future release.
 
 Quickstart examples will be added in a future release.
 
+## Quickstart (Phase 2)
+
+```python
+from vedatrace import VedaTrace
+
+logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service")
+logger.info("hello from vedatrace")
+```
+
 ## Features
 
 - Structured logging API (planned)

@@ -22,6 +22,7 @@ class SmokeTest(unittest.TestCase):
             LogLevel,
             LogRecord,
             RetryConfig,
+            VedaTrace,
             VedaTraceConfig,
             now_utc_iso8601,
             safe_call,
@@ -35,6 +36,7 @@ class SmokeTest(unittest.TestCase):
         self.assertTrue(callable(RetryConfig))
         self.assertTrue(callable(VedaTraceConfig))
         self.assertTrue(callable(Logger))
+        self.assertTrue(callable(VedaTrace))
 
 
 if __name__ == "__main__":

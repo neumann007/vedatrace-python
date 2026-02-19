@@ -12,6 +12,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from vedatrace import VedaTrace
 from vedatrace._engine import Engine
 from vedatrace.config import VedaTraceConfig
 from vedatrace.logger import Logger
@@ -42,3 +43,21 @@ class TestLoggerCore(unittest.TestCase):
         self.assertEqual(record.message, "hello world")
         self.assertEqual(record.service, "orders")
         self.assertEqual(record.metadata, {"request_id": "abc-123"})
+
+    def test_factory_returns_logger_and_logs(self) -> None:
+        logger = VedaTrace(api_key="factory-key", service="billing")
+        self.assertIsInstance(logger, Logger)
+        logger.info("from-factory")
+        self.assertEqual(len(logger._engine._test_records), 1)
+
+    def test_factory_uses_provided_config_as_is(self) -> None:
+        provided = VedaTraceConfig(api_key="provided-key", service="provided-service")
+        logger = VedaTrace(
+            api_key="ignored-key",
+            service="ignored-service",
+            config=provided,
+        )
+        self.assertIs(logger._config, provided)
+        logger.info("uses-provided")
+        record = logger._engine._test_records[0]
+        self.assertEqual(record.service, "provided-service")

@@ -1,5 +1,6 @@
 """VedaTrace Python SDK public package surface."""
 
+from vedatrace._engine import Engine
 from vedatrace.config import BatchingConfig, RetryConfig
 from vedatrace.config import VedaTraceConfig
 from vedatrace.logger import Logger
@@ -9,6 +10,22 @@ from vedatrace.time import now_utc_iso8601
 
 __version__ = "0.0.0"
 
+
+def VedaTrace(
+    api_key: str,
+    service: str,
+    *,
+    config: VedaTraceConfig | None = None,
+) -> Logger:
+    """Create a Phase 2 logger instance with an internal engine."""
+
+    resolved_config = (
+        config
+        if config is not None
+        else VedaTraceConfig(api_key=api_key, service=service)
+    )
+    return Logger(resolved_config, Engine(resolved_config))
+
 __all__ = [
     "__version__",
     "LogLevel",
@@ -17,6 +34,7 @@ __all__ = [
     "BatchingConfig",
     "RetryConfig",
     "Logger",
+    "VedaTrace",
     "now_utc_iso8601",
     "safe_call",
 ]

@@ -1,0 +1,39 @@
+import importlib
+import pathlib
+import sys
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+
+class SmokeTest(unittest.TestCase):
+    def test_import_and_version(self) -> None:
+        module = importlib.import_module("vedatrace")
+        self.assertTrue(hasattr(module, "__version__"))
+
+    def test_phase1_public_exports_import(self) -> None:
+        from vedatrace import (
+            BatchingConfig,
+            LogLevel,
+            LogRecord,
+            RetryConfig,
+            VedaTraceConfig,
+            now_utc_iso8601,
+            safe_call,
+        )
+
+        self.assertTrue(isinstance(LogLevel.INFO.value, str))
+        self.assertTrue(callable(now_utc_iso8601))
+        self.assertTrue(callable(safe_call))
+        self.assertTrue(callable(LogRecord.create))
+        self.assertTrue(callable(BatchingConfig))
+        self.assertTrue(callable(RetryConfig))
+        self.assertTrue(callable(VedaTraceConfig))
+
+
+if __name__ == "__main__":
+    unittest.main()

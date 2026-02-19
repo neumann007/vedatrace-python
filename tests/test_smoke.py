@@ -18,6 +18,7 @@ class SmokeTest(unittest.TestCase):
     def test_phase1_public_exports_import(self) -> None:
         from vedatrace import (
             BatchingConfig,
+            Logger,
             LogLevel,
             LogRecord,
             RetryConfig,
@@ -33,6 +34,7 @@ class SmokeTest(unittest.TestCase):
         self.assertTrue(callable(BatchingConfig))
         self.assertTrue(callable(RetryConfig))
         self.assertTrue(callable(VedaTraceConfig))
+        self.assertTrue(callable(Logger))
 
 
 if __name__ == "__main__":

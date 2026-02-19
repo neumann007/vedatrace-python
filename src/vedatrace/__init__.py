@@ -2,6 +2,7 @@
 
 from vedatrace.config import BatchingConfig, RetryConfig
 from vedatrace.config import VedaTraceConfig
+from vedatrace.logger import Logger
 from vedatrace.models import LogLevel, LogRecord
 from vedatrace.safe import safe_call
 from vedatrace.time import now_utc_iso8601
@@ -15,6 +16,7 @@ __all__ = [
     "VedaTraceConfig",
     "BatchingConfig",
     "RetryConfig",
+    "Logger",
     "now_utc_iso8601",
     "safe_call",
 ]

@@ -16,10 +16,13 @@ class Engine:
     def __init__(self, config: VedaTraceConfig) -> None:
         self._config = config
         self._records: list[LogRecord] = []
+        self._fail_emit = False
 
     def emit(self, record: LogRecord) -> None:
         """Accept a record and store it in memory."""
 
+        if self._fail_emit:
+            raise RuntimeError("engine emit failure (test)")
         self._records.append(record)
 
     def flush(self) -> None:
@@ -43,3 +46,8 @@ class Engine:
         """WARNING: test-only view of in-memory records."""
 
         return tuple(self._records)
+
+    def _set_fail_emit_for_tests(self, should_fail: bool) -> None:
+        """WARNING: test-only helper to force emit failures."""
+
+        self._fail_emit = should_fail

@@ -61,3 +61,44 @@ class TestLoggerCore(unittest.TestCase):
         logger.info("uses-provided")
         record = logger._engine._test_records[0]
         self.assertEqual(record.service, "provided-service")
+
+    def test_emit_failure_is_swallowed(self) -> None:
+        self.engine._set_fail_emit_for_tests(True)
+        self.logger.debug("should not raise")
+        self.assertEqual(len(self.engine._test_records), 0)
+
+    def test_emit_failure_calls_on_error_once(self) -> None:
+        seen: list[Exception] = []
+
+        def on_error(exc: Exception) -> None:
+            seen.append(exc)
+
+        config = VedaTraceConfig(
+            api_key="test-key",
+            service="orders",
+            on_error=on_error,
+        )
+        engine = Engine(config)
+        engine._set_fail_emit_for_tests(True)
+        logger = Logger(config, engine)
+
+        logger.debug("should call on_error")
+
+        self.assertEqual(len(seen), 1)
+        self.assertIsInstance(seen[0], RuntimeError)
+
+    def test_emit_failure_and_on_error_failure_is_swallowed(self) -> None:
+        def on_error(_: Exception) -> None:
+            raise RuntimeError("on_error failed")
+
+        config = VedaTraceConfig(
+            api_key="test-key",
+            service="orders",
+            on_error=on_error,
+        )
+        engine = Engine(config)
+        engine._set_fail_emit_for_tests(True)
+        logger = Logger(config, engine)
+
+        logger.debug("still should not raise")
+        self.assertEqual(len(engine._test_records), 0)

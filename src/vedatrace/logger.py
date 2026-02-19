@@ -16,19 +16,39 @@ class Logger:
         self._engine = engine
 
     def debug(self, message: str, metadata: Metadata | None = None) -> None:
-        self._safe_log(LogLevel.DEBUG, message, metadata)
+        safe_call(
+            lambda: self._emit_record(LogLevel.DEBUG, message, metadata),
+            on_error=self._config.on_error,
+            default=None,
+        )
 
     def info(self, message: str, metadata: Metadata | None = None) -> None:
-        self._safe_log(LogLevel.INFO, message, metadata)
+        safe_call(
+            lambda: self._emit_record(LogLevel.INFO, message, metadata),
+            on_error=self._config.on_error,
+            default=None,
+        )
 
     def warning(self, message: str, metadata: Metadata | None = None) -> None:
-        self._safe_log(LogLevel.WARNING, message, metadata)
+        safe_call(
+            lambda: self._emit_record(LogLevel.WARNING, message, metadata),
+            on_error=self._config.on_error,
+            default=None,
+        )
 
     def error(self, message: str, metadata: Metadata | None = None) -> None:
-        self._safe_log(LogLevel.ERROR, message, metadata)
+        safe_call(
+            lambda: self._emit_record(LogLevel.ERROR, message, metadata),
+            on_error=self._config.on_error,
+            default=None,
+        )
 
     def fatal(self, message: str, metadata: Metadata | None = None) -> None:
-        self._safe_log(LogLevel.FATAL, message, metadata)
+        safe_call(
+            lambda: self._emit_record(LogLevel.FATAL, message, metadata),
+            on_error=self._config.on_error,
+            default=None,
+        )
 
     def flush(self) -> None:
         safe_call(
@@ -40,18 +60,6 @@ class Logger:
     def close(self) -> None:
         safe_call(
             self._engine.close,
-            on_error=self._config.on_error,
-            default=None,
-        )
-
-    def _safe_log(
-        self,
-        level: LogLevel,
-        message: str,
-        metadata: Metadata | None,
-    ) -> None:
-        safe_call(
-            lambda: self._emit_record(level, message, metadata),
             on_error=self._config.on_error,
             default=None,
         )

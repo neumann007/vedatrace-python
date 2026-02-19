@@ -44,6 +44,25 @@ class TestLoggerCore(unittest.TestCase):
         self.assertEqual(record.service, "orders")
         self.assertEqual(record.metadata, {"request_id": "abc-123"})
 
+    def test_metadata_none_defaults_to_empty_dict(self) -> None:
+        self.logger.debug("no metadata")
+        record = self.engine._test_records[0]
+        self.assertEqual(record.metadata, {})
+
+    def test_metadata_provided_is_stored_on_record(self) -> None:
+        self.logger.info("with metadata", metadata={"request_id": "abc-123"})
+        record = self.engine._test_records[0]
+        self.assertEqual(record.metadata, {"request_id": "abc-123"})
+
+    def test_caller_metadata_dict_is_not_mutated(self) -> None:
+        caller_metadata = {"request_id": "abc-123"}
+        self.logger.info("copy metadata", metadata=caller_metadata)
+        self.assertEqual(caller_metadata, {"request_id": "abc-123"})
+
+        caller_metadata["request_id"] = "changed"
+        record = self.engine._test_records[0]
+        self.assertEqual(record.metadata["request_id"], "abc-123")
+
     def test_factory_returns_logger_and_logs(self) -> None:
         logger = VedaTrace(api_key="factory-key", service="billing")
         self.assertIsInstance(logger, Logger)

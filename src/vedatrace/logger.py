@@ -70,10 +70,11 @@ class Logger:
         message: str,
         metadata: Metadata | None,
     ) -> None:
+        resolved_metadata: Metadata = {} if metadata is None else dict(metadata)
         record = LogRecord.create(
             level=level,
             message=message,
             service=self._config.service,
-            metadata={} if metadata is None else metadata,
+            metadata=resolved_metadata,
         )
         self._engine.emit(record)

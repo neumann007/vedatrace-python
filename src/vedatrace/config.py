@@ -7,6 +7,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, TypeAlias
 
+from vedatrace.transports.base import Transport
+
 
 ErrorCallback: TypeAlias = Callable[[Exception], None]
 
@@ -49,6 +51,7 @@ class VedaTraceConfig:
     console_enabled: bool = True
     batching: BatchingConfig = field(default_factory=BatchingConfig)
     retry: RetryConfig = field(default_factory=RetryConfig)
+    transports: list[Transport] | None = None
     on_error: ErrorCallback | None = None
 
     def __post_init__(self) -> None:
@@ -56,3 +59,5 @@ class VedaTraceConfig:
             raise ValueError("api_key must be non-empty")
         if not self.service.strip():
             raise ValueError("service must be non-empty")
+        if self.transports is not None:
+            object.__setattr__(self, "transports", list(self.transports))

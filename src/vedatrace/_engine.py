@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from vedatrace.config import VedaTraceConfig
 from vedatrace.models import LogRecord
+from vedatrace.safe import safe_invoke
+from vedatrace.transports.base import Transport
 
 
 class Engine:
@@ -17,13 +19,22 @@ class Engine:
         self._config = config
         self._records: list[LogRecord] = []
         self._fail_emit = False
+        self._transports: list[Transport] = (
+            list(config.transports) if config.transports is not None else []
+        )
 
     def emit(self, record: LogRecord) -> None:
         """Accept a record and store it in memory."""
 
         if self._fail_emit:
-            raise RuntimeError("engine emit failure (test)")
+            self._handle_error(RuntimeError("engine emit failure (test)"))
+            return
         self._records.append(record)
+        for transport in self._transports:
+            try:
+                transport.emit([record])
+            except BaseException as exc:
+                self._handle_error(exc)
 
     def flush(self) -> None:
         """Flush pending records.
@@ -39,6 +50,11 @@ class Engine:
         Phase 2 uses in-memory storage only, so this is a no-op.
         """
 
+        for transport in self._transports:
+            try:
+                transport.close()
+            except BaseException as exc:
+                self._handle_error(exc)
         return None
 
     @property
@@ -51,3 +67,8 @@ class Engine:
         """WARNING: test-only helper to force emit failures."""
 
         self._fail_emit = should_fail
+
+    def _handle_error(self, exc: BaseException) -> None:
+        """Route internal engine failures to configured error callback."""
+
+        safe_invoke(self._config.on_error, exc)

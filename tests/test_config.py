@@ -15,6 +15,14 @@ if str(SRC) not in sys.path:
 from vedatrace.config import BatchingConfig, RetryConfig, VedaTraceConfig
 
 
+class DummyTransport:
+    def emit(self, records: list[object]) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+
 class TestVedaTraceConfig(unittest.TestCase):
     def test_defaults_include_batched_disabled_and_no_retries(self) -> None:
         config = VedaTraceConfig(api_key="test-key", service="orders")
@@ -52,3 +60,19 @@ class TestVedaTraceConfig(unittest.TestCase):
             on_error=on_error,
         )
         self.assertIs(config.on_error, on_error)
+
+    def test_transports_default_to_none(self) -> None:
+        config = VedaTraceConfig(api_key="test-key", service="orders")
+        self.assertIsNone(config.transports)
+
+    def test_transports_are_copied_from_caller_list(self) -> None:
+        caller_transports = [DummyTransport()]
+        config = VedaTraceConfig(
+            api_key="test-key",
+            service="orders",
+            transports=caller_transports,
+        )
+
+        self.assertIsNotNone(config.transports)
+        self.assertEqual(len(config.transports or []), 1)
+        self.assertIsNot(config.transports, caller_transports)

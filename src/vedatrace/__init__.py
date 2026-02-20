@@ -35,7 +35,13 @@ def VedaTrace(
         transports = []
         if resolved_config.console_enabled:
             transports.append(ConsoleTransport())
-        transports.append(HttpTransport(api_key=resolved_config.api_key))
+        transports.append(
+            HttpTransport(
+                api_key=resolved_config.api_key,
+                retry=resolved_config.retry,
+                on_error=resolved_config.on_error,
+            )
+        )
 
     return Logger(resolved_config, Engine(resolved_config, transports=transports))
 

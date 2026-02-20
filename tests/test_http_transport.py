@@ -76,8 +76,12 @@ class TestHttpTransport(unittest.TestCase):
         self.assertEqual(item["level"], "warning")
         self.assertIsInstance(item["level"], str)
 
-    def test_non_2xx_status_raises_runtime_error(self) -> None:
-        transport = HttpTransport(api_key="vt_live_test_key_456")
+    def test_non_2xx_status_is_reported_to_on_error_without_raising(self) -> None:
+        seen: list[Exception] = []
+        transport = HttpTransport(
+            api_key="vt_live_test_key_456",
+            on_error=seen.append,
+        )
         record = LogRecord.create(
             level=LogLevel.ERROR,
             message="failed op",
@@ -90,5 +94,8 @@ class TestHttpTransport(unittest.TestCase):
             "vedatrace.transports.http.urlrequest.urlopen",
             return_value=_FakeResponse(status=503),
         ):
-            with self.assertRaises(RuntimeError):
-                transport.emit([record])
+            transport.emit([record])
+
+        self.assertEqual(len(seen), 1)
+        self.assertIsInstance(seen[0], RuntimeError)
+        self.assertIn("503", str(seen[0]))

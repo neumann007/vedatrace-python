@@ -20,9 +20,22 @@ def merge_metadata(parent: Metadata, child: Metadata, call: Metadata) -> Metadat
 class Logger:
     """Logger facade with non-throwing public methods."""
 
-    def __init__(self, config: VedaTraceConfig, engine: Engine) -> None:
+    def __init__(
+        self,
+        config: VedaTraceConfig,
+        engine: Engine,
+        *,
+        default_metadata: Metadata | None = None,
+        service: str | None = None,
+        _owns_engine: bool = True,
+    ) -> None:
         self._config = config
         self._engine = engine
+        self._default_metadata: Metadata = (
+            {} if default_metadata is None else dict(default_metadata)
+        )
+        self._service = config.service if service is None else service
+        self._owns_engine = _owns_engine
 
     def debug(self, message: str, metadata: Metadata | None = None) -> None:
         safe_call(
@@ -79,11 +92,16 @@ class Logger:
         message: str,
         metadata: Metadata | None,
     ) -> None:
-        resolved_metadata: Metadata = {} if metadata is None else dict(metadata)
+        call_metadata: Metadata = {} if metadata is None else dict(metadata)
+        resolved_metadata = merge_metadata(
+            parent={},
+            child=self._default_metadata,
+            call=call_metadata,
+        )
         record = LogRecord.create(
             level=level,
             message=message,
-            service=self._config.service,
+            service=self._service,
             metadata=resolved_metadata,
         )
         self._engine.emit(record)

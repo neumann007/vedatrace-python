@@ -54,6 +54,21 @@ class TestLoggerCore(unittest.TestCase):
         record = self.engine._test_records[0]
         self.assertEqual(record.metadata, {"request_id": "abc-123"})
 
+    def test_default_metadata_is_merged_and_call_overrides(self) -> None:
+        logger = Logger(
+            self.config,
+            self.engine,
+            default_metadata={"env": "prod", "request_id": "from-default"},
+        )
+
+        logger.info("with defaults", metadata={"request_id": "from-call"})
+
+        record = self.engine._test_records[0]
+        self.assertEqual(
+            record.metadata,
+            {"env": "prod", "request_id": "from-call"},
+        )
+
     def test_caller_metadata_dict_is_not_mutated(self) -> None:
         caller_metadata = {"request_id": "abc-123"}
         self.logger.info("copy metadata", metadata=caller_metadata)
@@ -62,6 +77,18 @@ class TestLoggerCore(unittest.TestCase):
         caller_metadata["request_id"] = "changed"
         record = self.engine._test_records[0]
         self.assertEqual(record.metadata["request_id"], "abc-123")
+
+    def test_service_override_is_used_for_record(self) -> None:
+        logger = Logger(
+            self.config,
+            self.engine,
+            service="payments",
+        )
+
+        logger.info("uses service override")
+
+        record = self.engine._test_records[0]
+        self.assertEqual(record.service, "payments")
 
     def test_factory_returns_logger_and_logs(self) -> None:
         logger = VedaTrace(api_key="factory-key", service="billing")

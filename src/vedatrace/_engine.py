@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 from vedatrace.batching.batcher import Batcher
 from vedatrace.config import VedaTraceConfig
 from vedatrace.models import LogRecord
@@ -31,16 +33,26 @@ class Engine:
             self._transports = list(config.transports)
         else:
             self._transports = []
+        self._state_lock = threading.Lock()
+        self._closed = False
+        self._flush_interval_seconds = 0.0
+        self._flush_timer: threading.Timer | None = None
         self._batcher: Batcher | None = None
         if config.batching.enabled:
             self._batcher = Batcher(
                 batch_size=config.batching.batch_size,
                 on_flush=self._flush_records,
             )
+            self._flush_interval_seconds = config.batching.flush_interval_seconds
+            if self._flush_interval_seconds > 0:
+                self._schedule_flush_timer()
 
     def emit(self, record: LogRecord) -> None:
         """Accept a record and store it in memory."""
 
+        with self._state_lock:
+            if self._closed:
+                return
         if self._fail_emit:
             self._handle_error(RuntimeError("engine emit failure (test)"))
             return
@@ -67,6 +79,16 @@ class Engine:
 
         Flush batched records then close transports.
         """
+
+        timer_to_cancel: threading.Timer | None
+        with self._state_lock:
+            if self._closed:
+                return None
+            self._closed = True
+            timer_to_cancel = self._flush_timer
+            self._flush_timer = None
+        if timer_to_cancel is not None:
+            timer_to_cancel.cancel()
 
         self.flush()
         if self._batcher is not None:
@@ -102,3 +124,36 @@ class Engine:
                 transport.emit(records)
             except BaseException as exc:
                 self._handle_error(exc)
+
+    def _schedule_flush_timer(self) -> None:
+        """Schedule next periodic flush tick when enabled."""
+
+        with self._state_lock:
+            if self._closed:
+                return
+            if self._batcher is None:
+                return
+            if self._flush_interval_seconds <= 0:
+                return
+            timer = threading.Timer(self._flush_interval_seconds, self._on_flush_timer_tick)
+            timer.daemon = True
+            self._flush_timer = timer
+        timer.start()
+
+    def _on_flush_timer_tick(self) -> None:
+        """Timer callback that flushes and reschedules safely."""
+
+        try:
+            self.flush()
+        except BaseException as exc:
+            self._handle_error(exc)
+        finally:
+            with self._state_lock:
+                self._flush_timer = None
+                should_reschedule = (
+                    not self._closed
+                    and self._batcher is not None
+                    and self._flush_interval_seconds > 0
+                )
+            if should_reschedule:
+                self._schedule_flush_timer()

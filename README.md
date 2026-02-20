@@ -3,6 +3,7 @@ Production-grade logging SDK for VedaTrace (Python 3.10+).
 
 ## Table of Contents
 - [Features](#features)
+- [Stability](#stability)
 - [Installation](#installation)
 - [Quickstart](#quickstart)
 - [Configuration](#configuration)
@@ -24,6 +25,17 @@ Production-grade logging SDK for VedaTrace (Python 3.10+).
 - HTTP-only fixed-delay retries
 - Child loggers with metadata precedence support
 - Safe public API: logger methods do not raise user-facing exceptions
+
+## Stability
+Version `0.1.0` introduces a stable public API for:
+- Logger
+- Config
+- Transports
+- Batching
+- Retry
+- Child loggers
+
+Breaking changes may still occur before `1.0`.
 
 ## Installation
 ```bash

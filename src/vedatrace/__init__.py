@@ -8,7 +8,7 @@ from vedatrace.safe import safe_call
 from vedatrace.time import now_utc_iso8601
 from vedatrace.transports import ConsoleTransport, HttpTransport, Transport
 
-__version__ = "0.0.0"
+__version__ = "0.1.0"
 
 
 def VedaTrace(

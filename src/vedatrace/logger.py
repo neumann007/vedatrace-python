@@ -8,6 +8,15 @@ from vedatrace.models import LogLevel, Metadata, LogRecord
 from vedatrace.safe import safe_call
 
 
+def merge_metadata(parent: Metadata, child: Metadata, call: Metadata) -> Metadata:
+    """Merge metadata with precedence parent < child < call."""
+
+    merged: Metadata = dict(parent)
+    merged.update(dict(child))
+    merged.update(dict(call))
+    return merged
+
+
 class Logger:
     """Logger facade with non-throwing public methods."""
 

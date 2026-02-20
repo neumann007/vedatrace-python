@@ -19,6 +19,48 @@ logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service")
 logger.info("hello from vedatrace")
 ```
 
+## Transports (Phase 3)
+
+Default behavior:
+- Console transport is enabled when `config.console_enabled` is `True`.
+- HTTP transport is included by default.
+
+Disable console output:
+
+```python
+from vedatrace import VedaTrace, VedaTraceConfig
+
+config = VedaTraceConfig(
+    api_key="YOUR_API_KEY",
+    service="my-service",
+    console_enabled=False,
+)
+logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
+logger.info("sent to http transport only")
+```
+
+Custom transport skeleton (overrides defaults when supplied via `config.transports`):
+
+```python
+from vedatrace import VedaTrace, VedaTraceConfig, Transport
+
+
+class MyTransport:
+    def emit(self, records):
+        pass
+
+    def close(self):
+        pass
+
+
+config = VedaTraceConfig(
+    api_key="YOUR_API_KEY",
+    service="my-service",
+    transports=[MyTransport()],
+)
+logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
+```
+
 ## Features
 
 - Structured logging API (planned)

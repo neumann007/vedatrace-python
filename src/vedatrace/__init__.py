@@ -6,6 +6,7 @@ from vedatrace.logger import Logger
 from vedatrace.models import LogLevel, LogRecord
 from vedatrace.safe import safe_call
 from vedatrace.time import now_utc_iso8601
+from vedatrace.transports import ConsoleTransport, HttpTransport, Transport
 
 __version__ = "0.0.0"
 
@@ -16,7 +17,7 @@ def VedaTrace(
     *,
     config: VedaTraceConfig | None = None,
 ) -> Logger:
-    """Create a Phase 2 logger instance with an internal engine."""
+    """Create a logger instance with configured transports."""
 
     from vedatrace._engine import Engine
     from vedatrace.transports.console import ConsoleTransport
@@ -45,6 +46,9 @@ __all__ = [
     "VedaTraceConfig",
     "BatchingConfig",
     "RetryConfig",
+    "Transport",
+    "ConsoleTransport",
+    "HttpTransport",
     "now_utc_iso8601",
     "safe_call",
     "Logger",

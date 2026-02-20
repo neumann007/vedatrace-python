@@ -18,10 +18,13 @@ class SmokeTest(unittest.TestCase):
     def test_phase1_public_exports_import(self) -> None:
         from vedatrace import (
             BatchingConfig,
+            ConsoleTransport,
+            HttpTransport,
             Logger,
             LogLevel,
             LogRecord,
             RetryConfig,
+            Transport,
             VedaTrace,
             VedaTraceConfig,
             now_utc_iso8601,
@@ -35,14 +38,26 @@ class SmokeTest(unittest.TestCase):
         self.assertTrue(callable(BatchingConfig))
         self.assertTrue(callable(RetryConfig))
         self.assertTrue(callable(VedaTraceConfig))
+        self.assertTrue(callable(Transport))
+        self.assertTrue(callable(ConsoleTransport))
+        self.assertTrue(callable(HttpTransport))
         self.assertTrue(callable(Logger))
         self.assertTrue(callable(VedaTrace))
 
     def test_factory_logger_can_log_without_raising(self) -> None:
-        from vedatrace import VedaTrace
+        from vedatrace import VedaTrace, VedaTraceConfig
 
-        logger = VedaTrace(api_key="smoke-key", service="smoke-service")
-        logger.info("smoke log call")
+        config = VedaTraceConfig(
+            api_key="smoke-key",
+            service="smoke-service",
+            console_enabled=False,
+        )
+        logger = VedaTrace(
+            api_key="smoke-key",
+            service="smoke-service",
+            config=config,
+        )
+        logger.info("hello")
 
 
 if __name__ == "__main__":

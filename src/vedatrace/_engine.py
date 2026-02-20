@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from vedatrace.batching.batcher import Batcher
 from vedatrace.config import VedaTraceConfig
 from vedatrace.models import LogRecord
 from vedatrace.safe import safe_invoke
@@ -30,6 +31,12 @@ class Engine:
             self._transports = list(config.transports)
         else:
             self._transports = []
+        self._batcher: Batcher | None = None
+        if config.batching.enabled:
+            self._batcher = Batcher(
+                batch_size=config.batching.batch_size,
+                on_flush=self._flush_records,
+            )
 
     def emit(self, record: LogRecord) -> None:
         """Accept a record and store it in memory."""
@@ -38,26 +45,32 @@ class Engine:
             self._handle_error(RuntimeError("engine emit failure (test)"))
             return
         self._records.append(record)
-        for transport in self._transports:
-            try:
-                transport.emit([record])
-            except BaseException as exc:
-                self._handle_error(exc)
+        if self._batcher is None:
+            self._flush_records([record])
+            return
+        should_flush = self._batcher.add(record)
+        if should_flush:
+            self._batcher.flush()
 
     def flush(self) -> None:
         """Flush pending records.
 
-        Phase 2 uses in-memory storage only, so this is a no-op.
+        If batching is enabled, flush remaining buffered records.
         """
 
+        if self._batcher is not None:
+            self._batcher.flush()
         return None
 
     def close(self) -> None:
         """Close engine resources.
 
-        Phase 2 uses in-memory storage only, so this is a no-op.
+        Flush batched records then close transports.
         """
 
+        self.flush()
+        if self._batcher is not None:
+            self._batcher.close()
         for transport in self._transports:
             try:
                 transport.close()
@@ -80,3 +93,12 @@ class Engine:
         """Route internal engine failures to configured error callback."""
 
         safe_invoke(self._config.on_error, exc)
+
+    def _flush_records(self, records: list[LogRecord]) -> None:
+        """Send flushed records to each configured transport safely."""
+
+        for transport in self._transports:
+            try:
+                transport.emit(records)
+            except BaseException as exc:
+                self._handle_error(exc)

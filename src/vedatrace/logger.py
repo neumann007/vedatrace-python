@@ -28,9 +28,13 @@ class Logger:
         default_metadata: Metadata | None = None,
         service: str | None = None,
         _owns_engine: bool = True,
+        _parent_metadata: Metadata | None = None,
     ) -> None:
         self._config = config
         self._engine = engine
+        self._parent_metadata: Metadata = (
+            {} if _parent_metadata is None else dict(_parent_metadata)
+        )
         self._default_metadata: Metadata = (
             {} if default_metadata is None else dict(default_metadata)
         )
@@ -81,9 +85,29 @@ class Logger:
 
     def close(self) -> None:
         safe_call(
-            self._engine.close,
+            self._close,
             on_error=self._config.on_error,
             default=None,
+        )
+
+    def child(
+        self,
+        default_metadata: Metadata | None = None,
+        *,
+        service: str | None = None,
+    ) -> "Logger":
+        child_parent_metadata = merge_metadata(
+            parent=self._parent_metadata,
+            child=self._default_metadata,
+            call={},
+        )
+        return Logger(
+            self._config,
+            self._engine,
+            default_metadata=default_metadata,
+            service=self._service if service is None else service,
+            _owns_engine=False,
+            _parent_metadata=child_parent_metadata,
         )
 
     def _emit_record(
@@ -94,7 +118,7 @@ class Logger:
     ) -> None:
         call_metadata: Metadata = {} if metadata is None else dict(metadata)
         resolved_metadata = merge_metadata(
-            parent={},
+            parent=self._parent_metadata,
             child=self._default_metadata,
             call=call_metadata,
         )
@@ -105,3 +129,9 @@ class Logger:
             metadata=resolved_metadata,
         )
         self._engine.emit(record)
+
+    def _close(self) -> None:
+        if not self._owns_engine:
+            return None
+        self._engine.close()
+        return None

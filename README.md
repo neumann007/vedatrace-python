@@ -61,6 +61,28 @@ config = VedaTraceConfig(
 logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
 ```
 
+## Batching (Opt-in)
+
+Batching is disabled by default and must be enabled in `BatchingConfig`:
+
+```python
+from vedatrace import BatchingConfig, VedaTrace, VedaTraceConfig
+
+config = VedaTraceConfig(
+    api_key="YOUR_API_KEY",
+    service="my-service",
+    batching=BatchingConfig(
+        enabled=True,
+        batch_size=10,
+        flush_interval_seconds=5.0,
+    ),
+)
+
+logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
+logger.info("batched log")
+logger.flush()
+```
+
 ## Features
 
 - Structured logging API (planned)

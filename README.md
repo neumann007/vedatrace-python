@@ -126,25 +126,38 @@ Metadata precedence:
 - Child loggers share engine resources; parent logger owns teardown
 
 ## API Reference
-```python
-VedaTrace(api_key: str, service: str, *, config: VedaTraceConfig | None = None) -> Logger
+Factory:
+- `VedaTrace(api_key: str, service: str, *, config: VedaTraceConfig | None = None) -> Logger`
 
-class Logger:
-    debug(message: str, metadata: Metadata | None = None) -> None
-    info(message: str, metadata: Metadata | None = None) -> None
-    warning(message: str, metadata: Metadata | None = None) -> None
-    error(message: str, metadata: Metadata | None = None) -> None
-    fatal(message: str, metadata: Metadata | None = None) -> None
-    child(default_metadata: Metadata | None = None, *, service: str | None = None) -> Logger
-    flush() -> None
-    close() -> None
-```
+Logger:
+- `debug(message: str, metadata: Metadata | None = None) -> None`
+- `info(message: str, metadata: Metadata | None = None) -> None`
+- `warning(message: str, metadata: Metadata | None = None) -> None`
+- `error(message: str, metadata: Metadata | None = None) -> None`
+- `fatal(message: str, metadata: Metadata | None = None) -> None`
+- `child(default_metadata: Metadata | None = None, *, service: str | None = None) -> Logger`
+- `flush() -> None`
+- `close() -> None`
 
-Core types:
-- `VedaTraceConfig`, `BatchingConfig`, `RetryConfig`
-- `LogLevel`, `LogRecord`
-- `Transport`, `ConsoleTransport`, `HttpTransport`
-- `now_utc_iso8601`, `safe_call`
+Config classes:
+- `VedaTraceConfig(api_key, service, console_enabled=True, batching=BatchingConfig(...), retry=RetryConfig(...), transports=None, on_error=None)`
+- `BatchingConfig(enabled=False, batch_size=10, flush_interval_seconds=5.0)`
+- `RetryConfig(max_retries=0, retry_delay_seconds=0.0)`
+
+Transport types:
+- `Transport` protocol:
+  - `emit(records: list[LogRecord]) -> None`
+  - `close() -> None`
+- Included transports:
+  - `ConsoleTransport`
+  - `HttpTransport`
+
+Behavior notes:
+- Public log methods never raise.
+- Internal failures route to `on_error(Exception)` when configured.
+- Batching is opt-in.
+- Retry applies to HTTP transport only.
+- `child.close()` does not tear down the shared engine.
 
 ## License
 MIT

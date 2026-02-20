@@ -1,17 +1,41 @@
 # VedaTrace Python SDK
+Production-grade logging SDK for VedaTrace (Python 3.10+).
 
-VedaTrace is a production-grade logging SDK for Python applications.
+## Table of Contents
+- [Features](#features)
+- [Installation](#installation)
+- [Quickstart](#quickstart)
+- [Configuration](#configuration)
+- [Transports](#transports)
+- [Batching (Opt-in)](#batching-opt-in)
+- [Retry (HTTP only)](#retry-http-only)
+- [Child Loggers](#child-loggers)
+- [Error Handling & Safety](#error-handling--safety)
+- [Resource Management (flush/close)](#resource-management-flushclose)
+- [API Reference](#api-reference)
+- [License](#license)
+
+## Features
+- Log levels aligned to parity: `debug`, `info`, `warning`, `error`, `fatal`
+- Structured log records with UTC ISO-8601 timestamps
+- Default transports: Console (optional) + HTTP ingest
+- Custom transport support via `config.transports`
+- Opt-in batching with threshold + interval flush
+- HTTP-only fixed-delay retries
+- Child loggers with metadata precedence support
+- Safe public API: logger methods do not raise user-facing exceptions
 
 ## Installation
+```bash
+python -m pip install vedatrace
+```
 
-Installation instructions will be provided in a future release.
+For local development:
+```bash
+python -m pip install -e .
+```
 
 ## Quickstart
-
-Quickstart examples will be added in a future release.
-
-## Quickstart (Phase 2)
-
 ```python
 from vedatrace import VedaTrace
 
@@ -19,51 +43,31 @@ logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service")
 logger.info("hello from vedatrace")
 ```
 
-## Transports (Phase 3)
+## Configuration
+```python
+from vedatrace import BatchingConfig, RetryConfig, VedaTrace, VedaTraceConfig
 
+config = VedaTraceConfig(
+    api_key="YOUR_API_KEY",
+    service="my-service",
+    console_enabled=True,
+    batching=BatchingConfig(enabled=False, batch_size=10, flush_interval_seconds=5.0),
+    retry=RetryConfig(max_retries=0, retry_delay_seconds=0.0),
+)
+
+logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
+```
+
+## Transports
 Default behavior:
-- Console transport is enabled when `config.console_enabled` is `True`.
-- HTTP transport is included by default.
+- Console transport is enabled when `config.console_enabled` is `True`
+- HTTP transport is enabled by default
 
-Disable console output:
-
-```python
-from vedatrace import VedaTrace, VedaTraceConfig
-
-config = VedaTraceConfig(
-    api_key="YOUR_API_KEY",
-    service="my-service",
-    console_enabled=False,
-)
-logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
-logger.info("sent to http transport only")
-```
-
-Custom transport skeleton (overrides defaults when supplied via `config.transports`):
-
-```python
-from vedatrace import VedaTrace, VedaTraceConfig, Transport
-
-
-class MyTransport:
-    def emit(self, records):
-        pass
-
-    def close(self):
-        pass
-
-
-config = VedaTraceConfig(
-    api_key="YOUR_API_KEY",
-    service="my-service",
-    transports=[MyTransport()],
-)
-logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
-```
+Custom transports:
+- Provide `config.transports` to fully override default transport creation
 
 ## Batching (Opt-in)
-
-Batching is disabled by default and must be enabled in `BatchingConfig`:
+Batching is disabled by default and must be enabled in `BatchingConfig`.
 
 ```python
 from vedatrace import BatchingConfig, VedaTrace, VedaTraceConfig
@@ -71,11 +75,7 @@ from vedatrace import BatchingConfig, VedaTrace, VedaTraceConfig
 config = VedaTraceConfig(
     api_key="YOUR_API_KEY",
     service="my-service",
-    batching=BatchingConfig(
-        enabled=True,
-        batch_size=10,
-        flush_interval_seconds=5.0,
-    ),
+    batching=BatchingConfig(enabled=True, batch_size=10, flush_interval_seconds=5.0),
 )
 
 logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
@@ -83,44 +83,68 @@ logger.info("batched log")
 logger.flush()
 ```
 
-## Features
+## Retry (HTTP only)
+Retries are fixed-delay and apply only to the default HTTP transport.
 
-- Structured logging API (planned)
-- Context propagation and metadata enrichment (planned)
-- Transport/export integrations (planned)
-- Stable, minimal public SDK surface (planned)
+```python
+from vedatrace import RetryConfig, VedaTrace, VedaTraceConfig
 
-## Versioning & Stability
+config = VedaTraceConfig(
+    api_key="YOUR_API_KEY",
+    service="my-service",
+    retry=RetryConfig(max_retries=3, retry_delay_seconds=1.0),
+    console_enabled=False,
+)
 
-This SDK is currently in bootstrap status at `0.0.0`.
-Public API stability is not yet guaranteed until a stable release policy is published.
-
-## Core Types (Phase 1)
-
-- `LogLevel`: enum for wire log levels (`debug`, `info`, `warning`, `error`, `fatal`).
-- `LogRecord`: immutable log schema model with `to_wire()` serialization.
-- `VedaTraceConfig`: root SDK configuration object.
-- `BatchingConfig`: batching settings (opt-in by default).
-- `RetryConfig`: retry policy settings.
-- `now_utc_iso8601`: UTC timestamp utility returning RFC3339-like strings.
-- `safe_call`: non-throwing execution wrapper for public SDK boundaries.
-
-## Developer Commands
-
-Use these stdlib-only checks during development:
-
-```bash
-python -m compileall src
-python -m unittest -v
-python -c "import vedatrace; print(vedatrace.__version__)"
+logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
 ```
 
-TODO: Add `src/vedatrace/py.typed` once the package has a committed typed API surface and packaging configuration for typed distribution.
+If retries are exhausted, `on_error` receives the final failure.
 
-## Release Checklist (Draft)
+## Child Loggers
+```python
+from vedatrace import VedaTrace
 
-- Run tests
-- Bump version
-- Build sdist/wheel (placeholder)
-- Twine check (placeholder)
-- Publish dry-run (placeholder)
+parent = VedaTrace(api_key="YOUR_API_KEY", service="my-service")
+api_logger = parent.child({"module": "api"})
+api_logger.info("request handled", {"request_id": "123"})
+```
+
+Metadata precedence:
+- parent defaults < child defaults < per-call metadata
+
+`child.close()` does not tear down shared engine resources.
+
+## Error Handling & Safety
+- Public logger methods are non-throwing (`debug/info/warning/error/fatal/flush/close`)
+- Internal failures are routed to `on_error(Exception)` when configured
+- SDK avoids exposing API keys in logs/errors
+
+## Resource Management (flush/close)
+- `flush()` forces pending batches to be sent
+- `close()` flushes and then closes owned resources
+- Child loggers share engine resources; parent logger owns teardown
+
+## API Reference
+```python
+VedaTrace(api_key: str, service: str, *, config: VedaTraceConfig | None = None) -> Logger
+
+class Logger:
+    debug(message: str, metadata: Metadata | None = None) -> None
+    info(message: str, metadata: Metadata | None = None) -> None
+    warning(message: str, metadata: Metadata | None = None) -> None
+    error(message: str, metadata: Metadata | None = None) -> None
+    fatal(message: str, metadata: Metadata | None = None) -> None
+    child(default_metadata: Metadata | None = None, *, service: str | None = None) -> Logger
+    flush() -> None
+    close() -> None
+```
+
+Core types:
+- `VedaTraceConfig`, `BatchingConfig`, `RetryConfig`
+- `LogLevel`, `LogRecord`
+- `Transport`, `ConsoleTransport`, `HttpTransport`
+- `now_utc_iso8601`, `safe_call`
+
+## License
+MIT

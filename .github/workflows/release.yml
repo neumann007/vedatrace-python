@@ -4,20 +4,29 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_ref:
+        description: "Tag to publish (for existing tags)"
+        required: true
+        default: "v0.1.0"
 
 permissions:
   contents: read
-  id-token: write  # required for Trusted Publishing (OIDC)
+  id-token: write
 
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_ref || github.ref_name }}
 
       - name: Set up Python
-      - uses: actions/setup-python@v5
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
@@ -28,6 +37,9 @@ jobs:
 
       - name: Build distributions
         run: python -m build
+
+      - name: Run unit tests
+        run: python -m unittest -v
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

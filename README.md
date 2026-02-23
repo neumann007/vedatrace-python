@@ -1,175 +1,142 @@
-# VedaTrace Python SDK
-Production-grade logging SDK for VedaTrace (Python 3.10+).
+# VedaTrace (Python SDK)
 
-## Table of Contents
-- [Features](#features)
-- [Stability](#stability)
-- [Installation](#installation)
-- [Quickstart](#quickstart)
-- [Configuration](#configuration)
-- [Transports](#transports)
-- [Batching (Opt-in)](#batching-opt-in)
-- [Retry (HTTP only)](#retry-http-only)
-- [Child Loggers](#child-loggers)
-- [Error Handling & Safety](#error-handling--safety)
-- [Resource Management (flush/close)](#resource-management-flushclose)
-- [API Reference](#api-reference)
-- [License](#license)
+VedaTrace is a production-grade Python logging SDK that creates structured logs and delivers them through built-in transports with safety-first behavior for application code.
 
-## Features
-- Log levels aligned to parity: `debug`, `info`, `warning`, `error`, `fatal`
-- Structured log records with UTC ISO-8601 timestamps
-- Default transports: Console (optional) + HTTP ingest
-- Custom transport support via `config.transports`
-- Opt-in batching with threshold + interval flush
-- HTTP-only fixed-delay retries
-- Child loggers with metadata precedence support
-- Safe public API: logger methods do not raise user-facing exceptions
+## Install
 
-## Stability
-Version `0.1.0` introduces a stable public API for:
-- Logger
-- Config
-- Transports
-- Batching
-- Retry
-- Child loggers
-
-Breaking changes may still occur before `1.0`.
-
-## Installation
 ```bash
-python -m pip install vedatrace
-```
-
-For local development:
-```bash
-python -m pip install -e .
+pip install vedatrace
 ```
 
 ## Quickstart
-```python
-from vedatrace import VedaTrace
 
-logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service")
-logger.info("hello from vedatrace")
-```
-
-## Configuration
 ```python
-from vedatrace import BatchingConfig, RetryConfig, VedaTrace, VedaTraceConfig
+from vedatrace import VedaTrace, VedaTraceConfig
 
 config = VedaTraceConfig(
     api_key="YOUR_API_KEY",
-    service="my-service",
-    console_enabled=True,
-    batching=BatchingConfig(enabled=False, batch_size=10, flush_interval_seconds=5.0),
-    retry=RetryConfig(max_retries=0, retry_delay_seconds=0.0),
+    service="your-service",
+    console_enabled=False,
 )
 
-logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
+logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
+logger.info("service started", {"env": "prod"})
+```
+
+## Configuration
+
+```python
+from vedatrace import BatchingConfig, RetryConfig, VedaTrace, VedaTraceConfig
+
+
+def on_error(exc: Exception) -> None:
+    # Handle internal SDK failures in your app telemetry.
+    pass
+
+
+config = VedaTraceConfig(
+    api_key="YOUR_API_KEY",
+    service="your-service",
+    console_enabled=False,
+    batching=BatchingConfig(enabled=True, batch_size=10, flush_interval_seconds=5.0),
+    retry=RetryConfig(max_retries=3, retry_delay_seconds=1.0),
+    on_error=on_error,
+)
+
+logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
 ```
 
 ## Transports
-Default behavior:
-- Console transport is enabled when `config.console_enabled` is `True`
-- HTTP transport is enabled by default
 
-Custom transports:
-- Provide `config.transports` to fully override default transport creation
+Default transport behavior:
+- HTTP transport is enabled by default.
+- Console transport is enabled when `console_enabled=True`.
 
-## Batching (Opt-in)
-Batching is disabled by default and must be enabled in `BatchingConfig`.
+Custom transport behavior:
+- Setting `config.transports` uses only your provided transports.
+
+```python
+from vedatrace import LogRecord, VedaTrace, VedaTraceConfig
+
+
+class MemoryTransport:
+    def __init__(self) -> None:
+        self.batches: list[list[LogRecord]] = []
+
+    def emit(self, records: list[LogRecord]) -> None:
+        self.batches.append(list(records))
+
+    def close(self) -> None:
+        return None
+
+
+memory = MemoryTransport()
+config = VedaTraceConfig(
+    api_key="YOUR_API_KEY",
+    service="your-service",
+    console_enabled=False,
+    transports=[memory],
+)
+
+logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
+logger.info("stored in custom transport")
+```
+
+## Batching (opt-in)
+
+Batching is disabled by default. Enable it with `BatchingConfig` to buffer records until threshold or timer flush.
 
 ```python
 from vedatrace import BatchingConfig, VedaTrace, VedaTraceConfig
 
 config = VedaTraceConfig(
     api_key="YOUR_API_KEY",
-    service="my-service",
+    service="your-service",
+    console_enabled=False,
     batching=BatchingConfig(enabled=True, batch_size=10, flush_interval_seconds=5.0),
 )
 
-logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
-logger.info("batched log")
-logger.flush()
+logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
+logger.info("queued log")
+logger.flush()  # force-send buffered records
 ```
 
 ## Retry (HTTP only)
-Retries are fixed-delay and apply only to the default HTTP transport.
+
+`RetryConfig` applies only to `HttpTransport`. It uses fixed-delay retries and bounded attempts.
 
 ```python
 from vedatrace import RetryConfig, VedaTrace, VedaTraceConfig
 
 config = VedaTraceConfig(
     api_key="YOUR_API_KEY",
-    service="my-service",
-    retry=RetryConfig(max_retries=3, retry_delay_seconds=1.0),
+    service="your-service",
     console_enabled=False,
+    retry=RetryConfig(max_retries=3, retry_delay_seconds=1.0),
 )
 
-logger = VedaTrace(api_key="YOUR_API_KEY", service="my-service", config=config)
+logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
+logger.info("event")
 ```
 
-If retries are exhausted, `on_error` receives the final failure.
+## Child loggers (contextual logging)
 
-## Child Loggers
 ```python
 from vedatrace import VedaTrace
 
-parent = VedaTrace(api_key="YOUR_API_KEY", service="my-service")
+parent = VedaTrace("YOUR_API_KEY", service="your-service")
 api_logger = parent.child({"module": "api"})
 api_logger.info("request handled", {"request_id": "123"})
 ```
 
-Metadata precedence:
-- parent defaults < child defaults < per-call metadata
+Metadata precedence is: `parent defaults < child defaults < per-call metadata`.
+Child loggers share the same engine; calling `child.close()` does not tear down parent-owned resources.
 
-`child.close()` does not tear down shared engine resources.
+## Safety guarantees
 
-## Error Handling & Safety
-- Public logger methods are non-throwing (`debug/info/warning/error/fatal/flush/close`)
-- Internal failures are routed to `on_error(Exception)` when configured
-- SDK avoids exposing API keys in logs/errors
-
-## Resource Management (flush/close)
-- `flush()` forces pending batches to be sent
-- `close()` flushes and then closes owned resources
-- Child loggers share engine resources; parent logger owns teardown
-
-## API Reference
-Factory:
-- `VedaTrace(api_key: str, service: str, *, config: VedaTraceConfig | None = None) -> Logger`
-
-Logger:
-- `debug(message: str, metadata: Metadata | None = None) -> None`
-- `info(message: str, metadata: Metadata | None = None) -> None`
-- `warning(message: str, metadata: Metadata | None = None) -> None`
-- `error(message: str, metadata: Metadata | None = None) -> None`
-- `fatal(message: str, metadata: Metadata | None = None) -> None`
-- `child(default_metadata: Metadata | None = None, *, service: str | None = None) -> Logger`
-- `flush() -> None`
-- `close() -> None`
-
-Config classes:
-- `VedaTraceConfig(api_key, service, console_enabled=True, batching=BatchingConfig(...), retry=RetryConfig(...), transports=None, on_error=None)`
-- `BatchingConfig(enabled=False, batch_size=10, flush_interval_seconds=5.0)`
-- `RetryConfig(max_retries=0, retry_delay_seconds=0.0)`
-
-Transport types:
-- `Transport` protocol:
-  - `emit(records: list[LogRecord]) -> None`
-  - `close() -> None`
-- Included transports:
-  - `ConsoleTransport`
-  - `HttpTransport`
-
-Behavior notes:
-- Public log methods never raise.
-- Internal failures route to `on_error(Exception)` when configured.
-- Batching is opt-in.
-- Retry applies to HTTP transport only.
-- `child.close()` does not tear down the shared engine.
+- Public logging methods never raise (`debug`, `info`, `warning`, `error`, `fatal`, `flush`, `close`).
+- Internal failures are routed to `on_error(Exception)` when configured.
 
 ## License
+
 MIT

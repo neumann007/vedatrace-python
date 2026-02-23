@@ -1,8 +1,25 @@
 # VedaTrace (Python SDK)
 
-VedaTrace is a production-grade Python logging SDK that creates structured logs and delivers them through built-in transports with safety-first behavior for application code.
+VedaTrace is a production-grade Python logging SDK for structured application logs.
+It provides a safe, synchronous-first API with built-in transports, batching, retry controls, and contextual child loggers.
 
-## Install
+---
+
+## Table of Contents
+
+- [Installation](#installation)
+- [Quickstart](#quickstart)
+- [Configuration](#configuration)
+- [Transports](#transports)
+- [Batching (Opt-In)](#batching-opt-in)
+- [Retry Policy (HTTP Only)](#retry-policy-http-only)
+- [Child Loggers](#child-loggers)
+- [Safety Guarantees](#safety-guarantees)
+- [License](#license)
+
+---
+
+## Installation
 
 ```bash
 pip install vedatrace
@@ -20,17 +37,19 @@ config = VedaTraceConfig(
 )
 
 logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
-logger.info("service started", {"env": "prod"})
+logger.info("Service started", {"env": "production"})
 ```
 
 ## Configuration
+
+Use `VedaTraceConfig` to control runtime behavior.
 
 ```python
 from vedatrace import BatchingConfig, RetryConfig, VedaTrace, VedaTraceConfig
 
 
 def on_error(exc: Exception) -> None:
-    # Handle internal SDK failures in your app telemetry.
+    # Route SDK failures to your telemetry.
     pass
 
 
@@ -48,12 +67,12 @@ logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
 
 ## Transports
 
-Default transport behavior:
+Default behavior:
 - HTTP transport is enabled by default.
 - Console transport is enabled when `console_enabled=True`.
 
-Custom transport behavior:
-- Setting `config.transports` uses only your provided transports.
+Custom transports:
+- If `config.transports` is set, only those transports are used.
 
 ```python
 from vedatrace import LogRecord, VedaTrace, VedaTraceConfig
@@ -70,21 +89,21 @@ class MemoryTransport:
         return None
 
 
-memory = MemoryTransport()
+transport = MemoryTransport()
 config = VedaTraceConfig(
     api_key="YOUR_API_KEY",
     service="your-service",
     console_enabled=False,
-    transports=[memory],
+    transports=[transport],
 )
 
 logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
-logger.info("stored in custom transport")
+logger.info("Stored in custom transport")
 ```
 
-## Batching (opt-in)
+## Batching (Opt-In)
 
-Batching is disabled by default. Enable it with `BatchingConfig` to buffer records until threshold or timer flush.
+Batching is disabled by default. Enable it to queue logs and flush in groups by threshold or interval.
 
 ```python
 from vedatrace import BatchingConfig, VedaTrace, VedaTraceConfig
@@ -97,13 +116,14 @@ config = VedaTraceConfig(
 )
 
 logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
-logger.info("queued log")
-logger.flush()  # force-send buffered records
+logger.info("Queued log")
+logger.flush()  # Force-send pending records
 ```
 
-## Retry (HTTP only)
+## Retry Policy (HTTP Only)
 
-`RetryConfig` applies only to `HttpTransport`. It uses fixed-delay retries and bounded attempts.
+`RetryConfig` applies only to HTTP sends. Retries use a fixed delay and stop after the configured maximum attempts.
+If all retries fail, the final error is routed to `on_error` when provided.
 
 ```python
 from vedatrace import RetryConfig, VedaTrace, VedaTraceConfig
@@ -116,27 +136,28 @@ config = VedaTraceConfig(
 )
 
 logger = VedaTrace("YOUR_API_KEY", service="your-service", config=config)
-logger.info("event")
+logger.info("Event")
 ```
 
-## Child loggers (contextual logging)
+## Child Loggers
 
 ```python
 from vedatrace import VedaTrace
 
 parent = VedaTrace("YOUR_API_KEY", service="your-service")
 api_logger = parent.child({"module": "api"})
-api_logger.info("request handled", {"request_id": "123"})
+api_logger.info("Request handled", {"request_id": "123"})
 ```
 
 Metadata precedence is: `parent defaults < child defaults < per-call metadata`.
-Child loggers share the same engine; calling `child.close()` does not tear down parent-owned resources.
+Child loggers share engine resources; `child.close()` does not tear down the parent-owned engine.
 
-## Safety guarantees
+## Safety Guarantees
 
 - Public logging methods never raise (`debug`, `info`, `warning`, `error`, `fatal`, `flush`, `close`).
-- Internal failures are routed to `on_error(Exception)` when configured.
+- Internal failures are swallowed and routed to `on_error(Exception)` when configured.
 
 ## License
 
 MIT
+

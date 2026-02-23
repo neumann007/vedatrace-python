@@ -14,7 +14,6 @@ Production-grade logging SDK for VedaTrace (Python 3.10+).
 - [Error Handling & Safety](#error-handling--safety)
 - [Resource Management (flush/close)](#resource-management-flushclose)
 - [API Reference](#api-reference)
-- [Release Process (Maintainers)](#release-process-maintainers)
 - [License](#license)
 
 ## Features
@@ -171,28 +170,6 @@ Behavior notes:
 - Batching is opt-in.
 - Retry applies to HTTP transport only.
 - `child.close()` does not tear down the shared engine.
-
-## Release Process (Maintainers)
-1. Bump version in:
-- `src/vedatrace/__init__.py`
-- `pyproject.toml`
-- `CHANGELOG.md`
-2. Run:
-- `python -m unittest -v`
-- `python -m compileall src`
-3. Build:
-- `python -m build`
-4. Validate:
-- `twine check dist/*`
-5. Publish (when ready):
-- `python -m pip install twine`
-- `twine upload dist/*`
-
-Notes:
-- Never force push release commits.
-- Tag releases using:
-- `git tag v0.1.0`
-- `git push origin v0.1.0`
 
 ## License
 MIT

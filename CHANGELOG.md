@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 - (Nothing yet)
 
+## 0.1.2 - 2026-02-25
+
+### Changed
+
+- Update project URLs metadata for PyPI
+
 ## [0.1.0] - 2026-02-20
 
 ### Added

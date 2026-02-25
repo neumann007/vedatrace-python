@@ -24,8 +24,8 @@ classifiers = [
 authors = []
 
 [project.urls]
-Homepage = "https://example.com/vedatrace"
-Repository = "https://github.com/example/vedatrace-python"
+Homepage = "https://vedatrace.dev"
+Repository = "https://github.com/neumann007/vedatrace-python"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
